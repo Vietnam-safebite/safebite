@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SafeBite Vietnam — 오프라인 PWA 알레르기 의사소통 카드</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .chip-btn {
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .chip-btn.active {
+      background-color: #fff1f2;
+      border-color: #e11d48;
+      color: #9f1239;
+      box-shadow: 0 4px 12px rgba(225, 29, 72, 0.14);
+      transform: translateY(-1px);
+    }
+    .toast-enter {
+      animation: toastSlide 0.25s ease-out forwards;
+    }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @media print {
+      body * { visibility: hidden; }
+      #printableCard, #printableCard * { visibility: visible; }
+      #printableCard {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        border: 3px solid #e11d48 !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation & Offline PWA Status -->
+  <header class="bg-[#133B40] text-white sticky top-0 z-30 shadow-md no-print">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-rose-600 flex items-center justify-center font-extrabold text-lg shadow">S</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight">SafeBite Vietnam</h1>
+          <p class="text-[11px] text-teal-200">식약처 22종 기반 PWA 알레르기 셰프 카드</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="offlineToggleBtn" type="button"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 hover:bg-emerald-500/30 transition">
+          <span id="offlineDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="offlineLabel">온라인 · 캐시됨(CACHED)</span>
+        </button>
+        <button id="pwaGuideBtn" type="button"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/20 text-white transition">
+          PWA 배포 코드
+        </button>
+      </div>
+    </div>
+
+    <!-- Tab Navigation -->
+    <nav class="max-w-4xl mx-auto px-4 flex border-t border-white/10 overflow-x-auto">
+      <button type="button" data-tab="card" class="tab-btn flex-1 min-w-[84px] py-2.5 text-xs sm:text-sm font-bold border-b-2 border-rose-400 text-white text-center">
+        카드 생성
+      </button>
+      <button type="button" data-tab="history" class="tab-btn flex-1 min-w-[84px] py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-teal-200 hover:text-white text-center">
+        발행 이력 (<span id="historyCount">0</span>)
+      </button>
+      <button type="button" data-tab="community" class="tab-btn flex-1 min-w-[84px] py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-teal-200 hover:text-white text-center">
+        소통 후기 (<span id="reviewCount">0</span>)
+      </button>
+      <button type="button" data-tab="plan" class="tab-btn flex-1 min-w-[84px] py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-teal-200 hover:text-white text-center">
+        이용권·보험
+      </button>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-5 space-y-5">
+
+    <!-- Offline Banner (shown when offline mode active) -->
+    <div id="offlineBanner" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl p-3.5 text-xs sm:text-sm flex items-start gap-2.5 no-print">
+      <span class="text-lg leading-none">📡</span>
+      <div>
+        <p class="font-bold">오프라인 시뮬레이션 모드 활성화됨</p>
+        <p class="text-amber-800 mt-0.5">로컬 IndexedDB/LocalStorage에 캐싱된 프로필 및 22종 베트남어 매핑 DB로 카드 생성과 음성 출력(TTS)이 정상 작동합니다. (후기 작성·결제는 온라인 복귀 시 동기화)</p>
+      </div>
+    </div>
+
+    <!-- TAB 1: CARD GENERATOR -->
+    <section id="tab-card" class="tab-panel space-y-5">
+
+      <!-- Profile Bar -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3 no-print">
+        <div class="flex items-center gap-3 flex-1 min-w-[200px]">
+          <div class="w-10 h-10 rounded-full bg-teal-50 text-[#133B40] flex items-center justify-center font-bold text-sm border border-teal-200" id="profileAvatar">본인</div>
+          <div class="flex-1">
+            <div class="flex items-center gap-2">
+              <label for="profileSelect" class="text-xs font-semibold text-slate-500">적용 프로필</label>
+              <span id="planBadge" class="text-[11px] px-2 py-0.5 rounded-full font-bold bg-slate-100 text-slate-700">FREE</span>
+            </div>
+            <select id="profileSelect" class="mt-0.5 w-full sm:w-auto font-bold text-sm text-slate-900 bg-transparent border-b border-slate-300 focus:outline-none focus:border-[#133B40] py-0.5"></select>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="openProfileModalBtn" type="button"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            + 프로필 추가
+          </button>
+          <button id="saveProfileAllergensBtn" type="button"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#133B40] hover:bg-[#0f2d31] text-white transition">
+            현재 선택 저장
+          </button>
+        </div>
+      </div>
+
+      <!-- Allergen Selector -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4 no-print">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-800">1. 주요 고위험 알레르겐 (직관적 선택)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">선택 후 중증도를 지정하면 셰프 카드에 위험도가 함께 표시됩니다.</p>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs">
+            <span class="text-slate-500 font-medium">기본 중증도:</span>
+            <select id="defaultSeveritySelect" class="border border-slate-300 rounded-lg px-2 py-1 text-xs font-semibold bg-slate-50">
+              <option value="아나필락시스위험">아나필락시스 위험</option>
+              <option value="중등도">중등도</option>
+              <option value="경증">경증</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 6 Core Chips -->
+        <div id="coreGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+
+        <!-- Full 22 Accordion -->
+        <details class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+          <summary class="text-xs sm:text-sm font-bold text-slate-700 cursor-pointer select-none">
+            식약처 법정 22종 전체 성분 보기 (표준 DB 연동)
+          </summary>
+          <div id="allList" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-200 max-h-64 overflow-y-auto"></div>
+        </details>
+
+        <!-- Cross-Contamination Option -->
+        <label class="flex items-start gap-2.5 bg-amber-50 border border-amber-200 rounded-xl p-3.5 cursor-pointer">
+          <input id="crossCheck" type="checkbox" checked class="mt-0.5 w-4 h-4 accent-amber-600 rounded">
+          <div class="text-xs sm:text-sm text-amber-950">
+            <span class="font-bold">베트남 현지 교차 오염 및 은닉 소스 경고 포함 (강력 추천)</span>
+            <p class="text-xs text-amber-800 mt-0.5">피쉬소스(느억맘), 땅콩기름, 육수 및 조리기구 교차 오염 금지 문구를 자동 삽입합니다.</p>
+          </div>
+        </label>
+
+        <!-- Generate Button -->
+        <button id="generateCardBtn" type="button" disabled
+          class="w-full py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-extrabold text-sm sm:text-base shadow-lg shadow-rose-600/20 transition">
+          베트남 셰프 긴급 경고 카드 생성
+        </button>
+      </div>
+
+      <!-- Result Card (High-Contrast Emergency Mode) -->
+      <div id="printableCard" class="hidden bg-white border-[3px] border-rose-600 rounded-2xl overflow-hidden shadow-xl">
+        <div class="bg-rose-600 text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 font-black text-sm sm:text-base tracking-wide">
+            <span>⚠️</span>
+            <span>THÔNG BÁO DỊ ỨNG (알레르기 긴급 경고)</span>
+          </div>
+          <span id="cardSeverityBadge" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-white text-rose-700"></span>
+        </div>
+
+        <div class="p-5 space-y-4">
+          <div class="bg-rose-50 border-l-4 border-rose-600 rounded-r-xl p-4 space-y-2.5">
+            <p id="vnResult" class="text-base sm:text-lg font-extrabold text-rose-950 leading-relaxed"></p>
+            <p id="koResult" class="text-xs sm:text-sm text-slate-600 font-semibold pt-2.5 border-t border-dashed border-rose-200 leading-relaxed"></p>
+          </div>
+
+          <!-- Hidden Food Warnings -->
+          <div id="hiddenFoodBox" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs space-y-1.5">
+            <p class="font-bold text-slate-700">현지 주의 음식·은닉 소스 안내</p>
+            <div id="hiddenFoodList" class="text-slate-600 space-y-1"></div>
+          </div>
+
+          <p class="text-[11px] text-slate-400">
+            ※ 본 카드는 의사소통 보조 도구이며 음식점의 조리 환경에 따라 교차 오염이 발생할 수 있으므로 최종 섭취 전 확인이 필요합니다.
+          </p>
+
+          <div class="flex flex-wrap gap-2.5 pt-1 no-print">
+            <button id="playVoiceBtn" type="button"
+              class="flex-1 min-w-[160px] py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow transition">
+              <span>🔊</span> 베트남어 음성 들려주기 (TTS)
+            </button>
+            <button id="printCardBtn" type="button"
+              class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs sm:text-sm transition">
+              🖨️ 인쇄 / PDF
+            </button>
+            <button id="resetCardBtn" type="button"
+              class="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm transition">
+              초기화
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ISSUED HISTORY -->
+    <section id="tab-history" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-800">경고 카드 발행 이력 (warning_card)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">발행 당시의 베트남어·한국어 스냅샷과 오프라인 캐시 상태가 보존됩니다.</p>
+          </div>
+          <button id="exportJsonBtn" type="button"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            DB JSON 내보내기
+          </button>
+        </div>
+        <div id="historyList" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: COMMUNITY REVIEWS -->
+    <section id="tab-community" class="tab-panel hidden space-y-4">
+      <!-- Write Review Form -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-800">현지 식당 소통 후기 작성 (community_review)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">무결성 규칙(1:0..1): 본인이 발행한 경고 카드 1건당 최대 1개의 후기를 작성할 수 있습니다.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="reviewCardSelect" class="block text-xs font-bold text-slate-700 mb-1">대상 경고 카드 선택</label>
+            <select id="reviewCardSelect" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-slate-50"></select>
+          </div>
+          <div>
+            <label for="reviewRating" class="block text-xs font-bold text-slate-700 mb-1">소통 만족도</label>
+            <select id="reviewRating" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-slate-50">
+              <option value="5">★★★★★ (5점 · 완벽히 소통됨)</option>
+              <option value="4">★★★★☆ (4점 · 잘 이해함)</option>
+              <option value="3">★★★☆☆ (3점 · 보통)</option>
+              <option value="2">★★☆☆☆ (2점 · 설명이 더 필요했음)</option>
+              <option value="1">★☆☆☆☆ (1점 · 소통 어려움)</option>
+            </select>
+          </div>
+          <div>
+            <label for="reviewRestaurant" class="block text-xs font-bold text-slate-700 mb-1">현지 식당명</label>
+            <input id="reviewRestaurant" type="text" placeholder="예: Phở Thìn 13 Lò Đúc" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm">
+          </div>
+          <div>
+            <label for="reviewRegion" class="block text-xs font-bold text-slate-700 mb-1">방문 지역</label>
+            <input id="reviewRegion" type="text" placeholder="예: 하노이 호안끼엠" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm">
+          </div>
+        </div>
+        <div>
+          <label for="reviewContent" class="block text-xs font-bold text-slate-700 mb-1">후기 내용</label>
+          <textarea id="reviewContent" rows="2" placeholder="셰프에게 카드를 보여주었을 때의 반응이나 주의사항을 공유해 주세요." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm"></textarea>
+        </div>
+        <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+          <input id="reviewConsent" type="checkbox" class="w-4 h-4 accent-[#133B40]">
+          <span>개인 알레르기 이력을 제외한 식당 소통 후기 공개에 동의합니다. (public_consent_at 기록)</span>
+        </label>
+        <button id="submitReviewBtn" type="button"
+          class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#133B40] hover:bg-[#0f2d31] text-white font-bold text-xs sm:text-sm transition">
+          후기 등록하기
+        </button>
+      </div>
+
+      <!-- Review Feed -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-extrabold text-slate-800">베트남 현지 소통 후기 피드</h3>
+          <select id="reviewFilterSelect" class="border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-semibold bg-slate-50">
+            <option value="all">전체 보기</option>
+            <option value="4">4점 이상만</option>
+          </select>
+        </div>
+        <div id="reviewList" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PLAN & B2B INSURANCE -->
+    <section id="tab-plan" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- B2C Card -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between space-y-4">
+          <div>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700">B2C Freemium</span>
+            <h2 class="text-lg font-extrabold text-slate-900 mt-2">프리미엄 여행자 패스</h2>
+            <p class="text-2xl font-black text-slate-900 mt-1">₩3,900 <span class="text-xs font-medium text-slate-500">/ 1회 여행</span></p>
+            <ul class="text-xs text-slate-600 space-y-1.5 mt-3">
+              <li>• 다중 가족·영유아 프로필 무제한 생성</li>
+              <li>• 복합 알레르겐 커스텀 카드 및 인쇄/PDF 저장</li>
+              <li>• 오프라인 캐시 우선 동기화</li>
+            </ul>
+          </div>
+          <button id="buyB2CBtn" type="button"
+            class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs sm:text-sm transition">
+            B2C 이용권 활성화 (₩3,900)
+          </button>
+        </div>
+
+        <!-- B2B Insurance Card -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between space-y-4">
+          <div>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-teal-100 text-[#133B40]">B2B 여행자보험 연계</span>
+            <h2 class="text-lg font-extrabold text-slate-900 mt-2">제휴 보험사 무료 패스 등록</h2>
+            <p class="text-xs text-slate-600 mt-1">해외여행자보험 가입 시 보험료에 포함된 제휴 코드를 연동해 프리미엄 기능을 무료로 이용합니다.</p>
+            <div class="mt-3 space-y-2">
+              <label for="insurerSelect" class="block text-xs font-bold text-slate-700">제휴 손해보험사 선택</label>
+              <select id="insurerSelect" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-slate-50">
+                <option value="1">한화손해보험 (계약 활성)</option>
+                <option value="2">삼성화재 (계약 활성)</option>
+                <option value="3">KB손해보험 (계약 활성)</option>
+                <option value="4">현대해상 (계약 활성)</option>
+              </select>
+            </div>
+          </div>
+          <button id="activateB2BBtn" type="button"
+            class="w-full py-2.5 rounded-xl bg-[#133B40] hover:bg-[#0f2d31] text-white font-bold text-xs sm:text-sm transition">
+            B2B 보험 연계 이용권 등록
+          </button>
+        </div>
+      </div>
+
+      <!-- Payment History Table -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <h3 class="text-sm font-extrabold text-slate-800 mb-3">이용권 결제·연계 이력 (subscription_payment)</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500">
+                <th class="py-2 pr-3">유형</th>
+                <th class="py-2 pr-3">제휴 보험사</th>
+                <th class="py-2 pr-3">결제 당시 금액</th>
+                <th class="py-2">이용 기간</th>
+              </tr>
+            </thead>
+            <tbody id="paymentTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Profile Modal -->
+  <div id="profileModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">새 알레르기 프로필 추가</h3>
+        <button id="closeProfileModalBtn" type="button" class="text-slate-400 hover:text-slate-600 font-bold">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label for="newProfileName" class="block text-xs font-bold text-slate-700 mb-1">프로필명 (사용자 내 중복 불가)</label>
+          <input id="newProfileName" type="text" placeholder="예: 민준(자녀)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label for="newProfileRelation" class="block text-xs font-bold text-slate-700 mb-1">관계</label>
+          <select id="newProfileRelation" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-slate-50">
+            <option value="자녀">자녀 (영유아)</option>
+            <option value="가족">가족</option>
+            <option value="본인">본인</option>
+          </select>
+        </div>
+        <label class="flex items-start gap-2 text-xs text-slate-600 cursor-pointer">
+          <input id="newProfileConsent" type="checkbox" checked class="mt-0.5 w-4 h-4 accent-[#133B40]">
+          <span>민감정보(건강정보) 수집·이용 및 보호자 대리 관리 약관(v1.0)에 동의합니다.</span>
+        </label>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="cancelProfileBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">취소</button>
+        <button id="createProfileBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#133B40] text-white">프로필 생성</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PWA Deploy Guide Modal -->
+  <div id="pwaModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">실제 HTTPS 호스팅용 PWA 분리 파일</h3>
+        <button id="closePwaModalBtn" type="button" class="text-slate-400 hover:text-slate-600 font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        현재 미리보기 화면에서는 오프라인 캐시와 로컬 저장소가 시뮬레이션으로 즉시 동작합니다. 실제 스마트폰 홈 화면에 설치 가능한 PWA로 배포하려면 GitHub Pages나 Vercel 등에 아래 2개 파일을 같은 폴더에 올려주세요.
+      </p>
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-800">1) manifest.json</span>
+          <button id="copyManifestBtn" type="button" class="text-[11px] font-bold text-[#133B40] underline">복사</button>
+        </div>
+        <pre id="manifestCode" class="bg-slate-900 text-slate-100 p-3 rounded-xl text-[11px] overflow-x-auto"></pre>
+      </div>
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-800">2) sw.js (Service Worker)</span>
+          <button id="copySwBtn" type="button" class="text-[11px] font-bold text-[#133B40] underline">복사</button>
+        </div>
+        <pre id="swCode" class="bg-slate-900 text-slate-100 p-3 rounded-xl text-[11px] overflow-x-auto"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-page Toast Container -->
+  <div id="toastBox" class="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    // 1. 식약처 법정 22종 알레르겐 + 베트남어 현지 매핑 마스터 DB
+    const ALLERGEN_DB = [
+      { id: 'ALG_01', name: '새우', vn: 'Tôm', icon: '🦐', core: true, hidden: '새우젓(Mắm tôm), 볶음밥, 스프링롤 육수' },
+      { id: 'ALG_02', name: '땅콩', vn: 'Đậu phộng (Lạc)', icon: '🥜', core: true, hidden: '분짜·월남쌈 피넛소스, 고명용 땅콩가루, 땅콩기름' },
+      { id: 'ALG_03', name: '알류(계란)', vn: 'Trứng', icon: '🥚', core: true, hidden: '반미 마요네즈, 반세오 반죽, 에그커피' },
+      { id: 'ALG_04', name: '피쉬소스/어류', vn: 'Nước mắm / Cá', icon: '🐟', core: true, hidden: '느억맘(피쉬소스), 어간장, 쌀국수 육수 베이스' },
+      { id: 'ALG_05', name: '우유(유제품)', vn: 'Sữa', icon: '🥛', core: true, hidden: '카페 쓰어다(연유), 코코넛·연유 디저트, 반미 버터' },
+      { id: 'ALG_06', name: '밀(글루텐)', vn: 'Lúa mì (Bột mì)', icon: '🌾', core: true, hidden: '반미(바게트 빵), 튀김옷, 간장 소스 일부' },
+      { id: 'ALG_07', name: '게', vn: 'Cua', icon: '🦀', core: false, hidden: '분리우꾸어(게살 국수), 해산물 육수' },
+      { id: 'ALG_08', name: '대두(콩)', vn: 'Đậu nành', icon: '🫘', core: false, hidden: '간장(Xì dầu), 두부, 두유' },
+      { id: 'ALG_09', name: '메밀', vn: 'Kiều mạch', icon: '🌿', core: false, hidden: '일부 메밀면·전병류' },
+      { id: 'ALG_10', name: '고등어', vn: 'Cá thu', icon: '🐟', core: false, hidden: '생선 조림(Cá kho), 어묵류' },
+      { id: 'ALG_11', name: '돼지고기', vn: 'Thịt heo', icon: '🐷', core: false, hidden: '분짜, 반미 햄(Chả lụa), 돼지뼈 육수' },
+      { id: 'ALG_12', name: '쇠고기', vn: 'Thịt bò', icon: '🐄', core: false, hidden: '퍼보(소고기 쌀국수) 육수' },
+      { id: 'ALG_13', name: '닭고기', vn: 'Thịt gà', icon: '🐔', core: false, hidden: '퍼가(닭고기 쌀국수) 육수' },
+      { id: 'ALG_14', name: '복숭아', vn: 'Đào', icon: '🍑', core: false, hidden: '과일 주스·차(Trà đào)' },
+      { id: 'ALG_15', name: '토마토', vn: 'Cà chua', icon: '🍅', core: false, hidden: '분리우 국물, 볶음 요리 소스' },
+      { id: 'ALG_16', name: '아황산류', vn: 'Chất bảo quản (Sulfite)', icon: '🧪', core: false, hidden: '건과일, 와인·음료 보존제' },
+      { id: 'ALG_17', name: '호두', vn: 'Quả óc chó', icon: '🌰', core: false, hidden: '견과류 토핑, 베이커리류' },
+      { id: 'ALG_18', name: '잣', vn: 'Hạt thông', icon: '🌲', core: false, hidden: '견과류 믹스, 디저트 고명' },
+      { id: 'ALG_19', name: '오징어', vn: 'Mực', icon: '🦑', core: false, hidden: '해산물 볶음, 오징어 어묵(Chả mực)' },
+      { id: 'ALG_20', name: '조개류(굴)', vn: 'Hàu', icon: '🦪', core: false, hidden: '굴소스(Dầu hào), 해산물 구이' },
+      { id: 'ALG_21', name: '조개류(전복)', vn: 'Bào ngư', icon: '🐚', core: false, hidden: '고급 해산물 죽·볶음' },
+      { id: 'ALG_22', name: '조개류(홍합)', vn: 'Vẹm / Sò', icon: '🐚', core: false, hidden: '해산물 전골(Lẩu hải sản), 조개탕' }
+    ];
+
+    const INSURERS = {
+      '1': '한화손해보험',
+      '2': '삼성화재',
+      '3': 'KB손해보험',
+      '4': '현대해상'
+    };
+
+    const STORAGE_KEY = 'safebite_vietnam_db_v1';
+
+    function createInitialState() {
+      const now = new Date().toISOString();
+      return {
+        user: {
+          user_id: 1,
+          name: '김여행',
+          user_type: '보호자',
+          consent_version: 'v1.0',
+          health_consent_at: now
+        },
+        profiles: [
+          {
+            profile_id: 1,
+            profile_name: '본인 (김여행)',
+            relation: '본인',
+            allergens: { ALG_01: '아나필락시스위험', ALG_04: '중등도' }
+          },
+          {
+            profile_id: 2,
+            profile_name: '민준 (자녀)',
+            relation: '자녀',
+            allergens: { ALG_02: '아나필락시스위험', ALG_03: '중등도', ALG_05: '경증' }
+          }
+        ],
+        activeProfileId: 1,
+        selectedAllergens: { ALG_01: '아나필락시스위험', ALG_04: '중등도' },
+        cards: [
+          {
+            card_id: 101,
+            user_id: 1,
+            profile_id: 1,
+            profile_name: '본인 (김여행)',
+            allergen_ids: ['ALG_01', 'ALG_04'],
+            include_cross_warn: true,
+            snapshot_vn_msg: 'Tôi bị dị ứng nghiêm trọng với [ Tôm, Nước mắm / Cá ]. Xin vui lòng KHÔNG dùng nước mắm, dầu phộng, nước hầm xương hoặc để xảy ra ô nhiễm chéo!',
+            snapshot_ko_msg: '저는 [ 새우, 피쉬소스/어류 ]에 심각한 알레르기가 있습니다. 피쉬소스(느억맘), 땅콩기름, 육수 사용 및 교차 오염을 절대 금지해 주세요!',
+            cache_status: 'CACHED',
+            cached_at: now,
+            issued_at: now
+          }
+        ],
+        reviews: [
+          {
+            review_id: 1,
+            user_id: 1,
+            card_id: 101,
+            restaurant_name: 'Phở Gia Truyền Bát Đàn',
+            region: '하노이 호안끼엠',
+            rating: 5,
+            content: '고대비 빨간 카드를 보여주니 주방에서 바로 피쉬소스 빼고 따로 조리해 주셨습니다.',
+            public_consent_at: now,
+            created_at: now
+          }
+        ],
+        payments: [
+          {
+            payment_id: 1,
+            plan_type: 'FREE',
+            insurer_name: '-',
+            paid_amount: 0,
+            period: '상시 무료'
+          }
+        ],
+        isOfflineSim: false,
+        lastSpokenText: ''
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        // Fallback to in-memory initial state
+      }
+      return createInitialState();
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage quota errors in restricted frames
+      }
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastBox');
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : type === 'success'
+          ? 'bg-emerald-700 text-white'
+          : 'bg-slate-800 text-white';
+      el.className = `toast-enter pointer-events-auto px-4 py-2.5 rounded-xl text-xs font-bold shadow-lg ${colors}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    function formatDate(iso) {
+      const d = new Date(iso);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    // Tab Switching
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.classList.toggle('border-rose-400', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('font-bold', active);
+        btn.classList.toggle('border-transparent', !active);
+        btn.classList.toggle('text-teal-200', !active);
+      });
+    }
+
+    // Render Profiles & Plan Badge
+    function renderProfiles() {
+      const sel = document.getElementById('profileSelect');
+      sel.innerHTML = '';
+      state.profiles.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.profile_id;
+        opt.textContent = `${p.profile_name} (${Object.keys(p.allergens).length}종)`;
+        if (p.profile_id === state.activeProfileId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      const active = state.profiles.find(p => p.profile_id === state.activeProfileId) || state.profiles[0];
+      document.getElementById('profileAvatar').textContent = active ? active.relation : '본인';
+
+      const latestPay = state.payments[0];
+      const badge = document.getElementById('planBadge');
+      if (latestPay && latestPay.plan_type === 'B2B_보험연계') {
+        badge.textContent = `B2B · ${latestPay.insurer_name}`;
+        badge.className = 'text-[11px] px-2 py-0.5 rounded-full font-bold bg-teal-100 text-[#133B40]';
+      } else if (latestPay && latestPay.plan_type === 'B2C_단건') {
+        badge.textContent = 'PREMIUM (₩3,900)';
+        badge.className = 'text-[11px] px-2 py-0.5 rounded-full font-bold bg-rose-100 text-rose-700';
+      } else {
+        badge.textContent = 'FREE';
+        badge.className = 'text-[11px] px-2 py-0.5 rounded-full font-bold bg-slate-100 text-slate-700';
+      }
+    }
+
+    // Render Allergen Selectors
+    function renderAllergens() {
+      const coreGrid = document.getElementById('coreGrid');
+      const allList = document.getElementById('allList');
+      coreGrid.innerHTML = '';
+      allList.innerHTML = '';
+
+      ALLERGEN_DB.forEach(item => {
+        const sev = state.selectedAllergens[item.id];
+        const isSelected = Boolean(sev);
+
+        if (item.core) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `chip-btn border-2 rounded-2xl p-3 text-center bg-slate-50 border-slate-200 hover:border-slate-300 ${isSelected ? 'active' : ''}`;
+          btn.innerHTML = `
+            <span class="text-2xl block mb-1">${item.icon}</span>
+            <span class="text-xs sm:text-sm font-bold block">${item.name}</span>
+            ${isSelected ? `<span class="mt-1 inline-block text-[10px] px-1.5 py-0.5 rounded bg-rose-600 text-white font-bold">${sev}</span>` : ''}
+          `;
+          btn.addEventListener('click', () => toggleAllergen(item.id));
+          coreGrid.appendChild(btn);
+        }
+
+        const label = document.createElement('label');
+        label.className = 'flex items-center gap-2 p-2 rounded-lg hover:bg-white cursor-pointer text-xs';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = isSelected;
+        cb.className = 'w-4 h-4 accent-rose-600 rounded';
+        cb.addEventListener('change', () => toggleAllergen(item.id, cb.checked));
+
+        const span = document.createElement('span');
+        span.className = isSelected ? 'font-bold text-rose-700' : 'text-slate-700';
+        span.textContent = `${item.icon} ${item.name}`;
+
+        label.appendChild(cb);
+        label.appendChild(span);
+        allList.appendChild(label);
+      });
+
+      document.getElementById('generateCardBtn').disabled = Object.keys(state.selectedAllergens).length === 0;
+    }
+
+    function toggleAllergen(id, forceState = null) {
+      const defaultSev = document.getElementById('defaultSeveritySelect').value;
+      const exists = Boolean(state.selectedAllergens[id]);
+      const next = forceState !== null ? forceState : !exists;
+      if (next) {
+        state.selectedAllergens[id] = defaultSev;
+      } else {
+        delete state.selectedAllergens[id];
+      }
+      renderAllergens();
+    }
+
+    function generateCard() {
+      const ids = Object.keys(state.selectedAllergens);
+      if (ids.length === 0) return;
+
+      const items = ALLERGEN_DB.filter(a => ids.includes(a.id));
+      const vnNames = items.map(a => a.vn).join(', ');
+      const koNames = items.map(a => `${a.name}(${state.selectedAllergens[a.id]})`).join(', ');
+      const isCross = document.getElementById('crossCheck').checked;
+
+      let vnMsg = `Tôi bị dị ứng nghiêm trọng với [ ${vnNames} ].`;
+      let koMsg = `저는 [ ${koNames} ] 알레르기가 있습니다.`;
+
+      if (isCross) {
+        vnMsg += ' Xin vui lòng KHÔNG dùng nước mắm, dầu phộng, nước hầm xương hoặc để xảy ra ô nhiễm chéo!';
+        koMsg += ' 피쉬소스(느억맘), 땅콩기름, 육수 사용 및 교차 오염을 절대 금지해 주세요!';
+      }
+
+      const severities = Object.values(state.selectedAllergens);
+      const topSeverity = severities.includes('아나필락시스위험')
+        ? '🚨 아나필락시스 고위험'
+        : severities.includes('중등도')
+          ? '⚠️ 중등도 주의'
+          : '주의';
+
+      document.getElementById('vnResult').textContent = vnMsg;
+      document.getElementById('koResult').textContent = koMsg;
+      document.getElementById('cardSeverityBadge').textContent = topSeverity;
+
+      const hiddenBox = document.getElementById('hiddenFoodList');
+      hiddenBox.innerHTML = '';
+      items.forEach(item => {
+        const p = document.createElement('p');
+        p.textContent = `• ${item.name}: ${item.hidden}`;
+        hiddenBox.appendChild(p);
+      });
+
+      const cardEl = document.getElementById('printableCard');
+      cardEl.classList.remove('hidden');
+      cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+      state.lastSpokenText = vnMsg;
+
+      const activeProfile = state.profiles.find(p => p.profile_id === state.activeProfileId) || state.profiles[0];
+      const now = new Date().toISOString();
+      const newCard = {
+        card_id: Date.now(),
+        user_id: state.user.user_id,
+        profile_id: activeProfile.profile_id,
+        profile_name: activeProfile.profile_name,
+        allergen_ids: ids,
+        include_cross_warn: isCross,
+        snapshot_vn_msg: vnMsg,
+        snapshot_ko_msg: koMsg,
+        cache_status: 'CACHED',
+        cached_at: now,
+        issued_at: now
+      };
+      state.cards.unshift(newCard);
+      saveState();
+      renderHistory();
+      renderReviewFormOptions();
+      showToast('경고 카드가 생성되어 로컬 DB에 캐싱되었습니다.', 'success');
+    }
+
+    function playVoice() {
+      if (!state.lastSpokenText) {
+        showToast('먼저 경고 카드를 생성해 주세요.', 'error');
+        return;
+      }
+      if (!('speechSynthesis' in window)) {
+        showToast('현재 브라우저는 음성 합성을 지원하지 않습니다.', 'error');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(state.lastSpokenText);
+      u.lang = 'vi-VN';
+      u.rate = 0.88;
+      window.speechSynthesis.speak(u);
+      showToast('베트남어 경고 음성을 재생합니다.');
+    }
+
+    function renderHistory() {
+      document.getElementById('historyCount').textContent = state.cards.length;
+      const list = document.getElementById('historyList');
+      list.innerHTML = '';
+
+      if (state.cards.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-500 py-4 text-center">아직 발행된 경고 카드가 없습니다.</p>';
+        return;
+      }
+
+      state.cards.forEach(c => {
+        const hasReview = state.reviews.some(r => r.card_id === c.card_id);
+        const div = document.createElement('div');
+        div.className = 'border border-slate-200 rounded-xl p-3.5 bg-slate-50 space-y-2';
+        div.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-extrabold text-[#133B40]">${c.profile_name}</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">${c.cache_status}</span>
+            </div>
+            <span class="text-[11px] text-slate-400">${formatDate(c.issued_at)}</span>
+          </div>
+          <p class="text-xs font-bold text-rose-900">${c.snapshot_vn_msg}</p>
+          <p class="text-[11px] text-slate-600">${c.snapshot_ko_msg}</p>
+        `;
+        const footer = document.createElement('div');
+        footer.className = 'flex items-center justify-between pt-1';
+        const speakBtn = document.createElement('button');
+        speakBtn.type = 'button';
+        speakBtn.className = 'text-[11px] font-bold text-blue-600 hover:underline';
+        speakBtn.textContent = '🔊 이 스냅샷 음성 재생';
+        speakBtn.addEventListener('click', () => {
+          state.lastSpokenText = c.snapshot_vn_msg;
+          playVoice();
+        });
+
+        const revBadge = document.createElement('span');
+        revBadge.className = 'text-[11px] font-semibold text-slate-500';
+        revBadge.textContent = hasReview ? '✓ 후기 작성 완료' : '후기 미작성';
+
+        footer.appendChild(speakBtn);
+        footer.appendChild(revBadge);
+        div.appendChild(footer);
+        list.appendChild(div);
+      });
+    }
+
+    function renderReviewFormOptions() {
+      const sel = document.getElementById('reviewCardSelect');
+      sel.innerHTML = '';
+      const reviewedIds = new Set(state.reviews.map(r => r.card_id));
+      const available = state.cards.filter(c => !reviewedIds.has(c.card_id));
+
+      if (available.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '후기 작성 가능한 새 카드가 없습니다 (카드 먼저 발행)';
+        sel.appendChild(opt);
+      } else {
+        available.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.card_id;
+          opt.textContent = `[${c.profile_name}] ${formatDate(c.issued_at)}`;
+          sel.appendChild(opt);
+        });
+      }
+    }
+
+    function renderReviews() {
+      document.getElementById('reviewCount').textContent = state.reviews.length;
+      const filter = document.getElementById('reviewFilterSelect').value;
+      const filtered = filter === '4' ? state.reviews.filter(r => r.rating >= 4) : state.reviews;
+
+      const list = document.getElementById('reviewList');
+      list.innerHTML = '';
+      if (filtered.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-500 py-4 text-center">조건에 맞는 후기가 없습니다.</p>';
+        return;
+      }
+
+      filtered.forEach(r => {
+        const stars = '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating);
+        const div = document.createElement('div');
+        div.className = 'border border-slate-200 rounded-xl p-3.5 space-y-1.5';
+        div.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-sm font-extrabold text-slate-800">${r.restaurant_name}</span>
+              <span class="text-xs text-slate-500 ml-1.5">(${r.region})</span>
+            </div>
+            <span class="text-xs font-bold text-amber-500">${stars}</span>
+          </div>
+          <p class="text-xs text-slate-700 leading-relaxed">${r.content}</p>
+          <p class="text-[10px] text-slate-400">작성일: ${formatDate(r.created_at)} · 공개 동의 완료</p>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function renderPayments() {
+      const tbody = document.getElementById('paymentTableBody');
+      tbody.innerHTML = '';
+      state.payments.forEach(p => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-2 pr-3 font-bold text-slate-800">${p.plan_type}</td>
+          <td class="py-2 pr-3 text-slate-600">${p.insurer_name}</td>
+          <td class="py-2 pr-3 font-semibold text-slate-800">₩${p.paid_amount.toLocaleString()}</td>
+          <td class="py-2 text-slate-500">${p.period}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function updateOfflineUI() {
+      const btn = document.getElementById('offlineToggleBtn');
+      const dot = document.getElementById('offlineDot');
+      const lbl = document.getElementById('offlineLabel');
+      const banner = document.getElementById('offlineBanner');
+
+      if (state.isOfflineSim) {
+        btn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/40 transition';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        lbl.textContent = '오프라인 모드 (로컬 DB)';
+        banner.classList.remove('hidden');
+      } else {
+        btn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 transition';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        lbl.textContent = '온라인 · 캐시됨(CACHED)';
+        banner.classList.add('hidden');
+      }
+    }
+
+    // Populate PWA Deploy Code snippets
+    const manifestJsonStr = JSON.stringify({
+      name: "SafeBite Vietnam",
+      short_name: "SafeBite",
+      start_url: "./index.html",
+      display: "standalone",
+      background_color: "#133B40",
+      theme_color: "#133B40",
+      icons: []
+    }, null, 2);
+
+    const swJsStr = `const CACHE_NAME = 'safebite-vn-v1';
+const ASSETS = ['./', './index.html', './manifest.json'];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
+});
+
+self.addEventListener('fetch', (e) => {
+  e.respondWith(
+    caches.match(e.request).then((res) => res || fetch(e.request))
+  );
+});`;
+
+    function copyText(text, label) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(`${label} 복사됨`, 'success')).catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    }
+
+    function fallbackCopy(text, label) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast(`${label} 복사됨`, 'success');
+    }
+
+    // Event Listeners
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('offlineToggleBtn').addEventListener('click', () => {
+      state.isOfflineSim = !state.isOfflineSim;
+      saveState();
+      updateOfflineUI();
+    });
+
+    document.getElementById('profileSelect').addEventListener('change', (e) => {
+      state.activeProfileId = Number(e.target.value);
+      const prof = state.profiles.find(p => p.profile_id === state.activeProfileId);
+      state.selectedAllergens = prof ? { ...prof.allergens } : {};
+      saveState();
+      renderProfiles();
+      renderAllergens();
+      showToast(`${prof.profile_name} 프로필을 불러왔습니다.`);
+    });
+
+    document.getElementById('saveProfileAllergensBtn').addEventListener('click', () => {
+      const prof = state.profiles.find(p => p.profile_id === state.activeProfileId);
+      if (!prof) return;
+      prof.allergens = { ...state.selectedAllergens };
+      saveState();
+      renderProfiles();
+      showToast(`${prof.profile_name} 알레르겐 설정이 저장되었습니다.`, 'success');
+    });
+
+    document.getElementById('generateCardBtn').addEventListener('click', generateCard);
+    document.getElementById('playVoiceBtn').addEventListener('click', playVoice);
+    document.getElementById('printCardBtn').addEventListener('click', () => window.print());
+    document.getElementById('resetCardBtn').addEventListener('click', () => {
+      state.selectedAllergens = {};
+      document.getElementById('printableCard').classList.add('hidden');
+      renderAllergens();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    // Profile Modal
+    document.getElementById('openProfileModalBtn').addEventListener('click', () => {
+      document.getElementById('profileModal').classList.remove('hidden');
+    });
+    ['closeProfileModalBtn', 'cancelProfileBtn'].forEach(id => {
+      document.getElementById(id).addEventListener('click', () => {
+        document.getElementById('profileModal').classList.add('hidden');
+      });
+    });
+    document.getElementById('createProfileBtn').addEventListener('click', () => {
+      const name = document.getElementById('newProfileName').value.trim();
+      const relation = document.getElementById('newProfileRelation').value;
+      const consent = document.getElementById('newProfileConsent').checked;
+      if (!name) {
+        showToast('프로필명을 입력해 주세요.', 'error');
+        return;
+      }
+      if (!consent) {
+        showToast('민감정보 수집·이용 동의가 필요합니다.', 'error');
+        return;
+      }
+      if (state.profiles.some(p => p.profile_name === name)) {
+        showToast('이미 동일한 이름의 프로필이 있습니다.', 'error');
+        return;
+      }
+      const newId = Date.now();
+      state.profiles.push({
+        profile_id: newId,
+        profile_name: name,
+        relation,
+        allergens: {}
+      });
+      state.activeProfileId = newId;
+      state.selectedAllergens = {};
+      saveState();
+      renderProfiles();
+      renderAllergens();
+      document.getElementById('newProfileName').value = '';
+      document.getElementById('profileModal').classList.add('hidden');
+      showToast(`'${name}' 프로필이 생성되었습니다.`, 'success');
+    });
+
+    // Review Submit
+    document.getElementById('submitReviewBtn').addEventListener('click', () => {
+      if (state.isOfflineSim) {
+        showToast('오프라인 모드에서는 후기를 등록할 수 없습니다. 온라인으로 전환해 주세요.', 'error');
+        return;
+      }
+      const cardId = Number(document.getElementById('reviewCardSelect').value);
+      const rating = Number(document.getElementById('reviewRating').value);
+      const restaurant = document.getElementById('reviewRestaurant').value.trim();
+      const region = document.getElementById('reviewRegion').value.trim();
+      const content = document.getElementById('reviewContent').value.trim();
+      const consent = document.getElementById('reviewConsent').checked;
+
+      if (!cardId) {
+        showToast('후기를 작성할 경고 카드를 먼저 발행해 주세요.', 'error');
+        return;
+      }
+      if (!restaurant || !region || !content) {
+        showToast('식당명, 지역, 후기 내용을 모두 입력해 주세요.', 'error');
+        return;
+      }
+      if (!consent) {
+        showToast('후기 공개 동의에 체크해 주세요.', 'error');
+        return;
+      }
+
+      const now = new Date().toISOString();
+      state.reviews.unshift({
+        review_id: Date.now(),
+        user_id: state.user.user_id,
+        card_id: cardId,
+        restaurant_name: restaurant,
+        region,
+        rating,
+        content,
+        public_consent_at: now,
+        created_at: now
+      });
+      saveState();
+      renderReviews();
+      renderReviewFormOptions();
+      renderHistory();
+      document.getElementById('reviewRestaurant').value = '';
+      document.getElementById('reviewRegion').value = '';
+      document.getElementById('reviewContent').value = '';
+      document.getElementById('reviewConsent').checked = false;
+      showToast('소통 후기가 등록되었습니다.', 'success');
+    });
+
+    document.getElementById('reviewFilterSelect').addEventListener('change', renderReviews);
+
+    // Plan & Insurance
+    document.getElementById('buyB2CBtn').addEventListener('click', () => {
+      state.payments.unshift({
+        payment_id: Date.now(),
+        plan_type: 'B2C_단건',
+        insurer_name: '-',
+        paid_amount: 3900,
+        period: '30일 이용권'
+      });
+      saveState();
+      renderProfiles();
+      renderPayments();
+      showToast('B2C 프리미엄 패스(₩3,900)가 활성화되었습니다.', 'success');
+    });
+
+    document.getElementById('activateB2BBtn').addEventListener('click', () => {
+      const insId = document.getElementById('insurerSelect').value;
+      const insName = INSURERS[insId] || '제휴보험사';
+      state.payments.unshift({
+        payment_id: Date.now(),
+        plan_type: 'B2B_보험연계',
+        insurer_name: insName,
+        paid_amount: 0,
+        period: '보험 기간 연동'
+      });
+      saveState();
+      renderProfiles();
+      renderPayments();
+      showToast(`${insName} 여행자보험 연계 이용권이 등록되었습니다.`, 'success');
+    });
+
+    // Export DB JSON
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'safebite_vietnam_db_export.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('로컬 DB 데이터를 JSON으로 내보냈습니다.', 'success');
+    });
+
+    // PWA Modal
+    document.getElementById('pwaGuideBtn').addEventListener('click', () => {
+      document.getElementById('manifestCode').textContent = manifestJsonStr;
+      document.getElementById('swCode').textContent = swJsStr;
+      document.getElementById('pwaModal').classList.remove('hidden');
+    });
+    document.getElementById('closePwaModalBtn').addEventListener('click', () => {
+      document.getElementById('pwaModal').classList.add('hidden');
+    });
+    document.getElementById('copyManifestBtn').addEventListener('click', () => copyText(manifestJsonStr, 'manifest.json'));
+    document.getElementById('copySwBtn').addEventListener('click', () => copyText(swJsStr, 'sw.js'));
+
+    // Init
+    updateOfflineUI();
+    renderProfiles();
+    renderAllergens();
+    renderHistory();
+    renderReviewFormOptions();
+    renderReviews();
+    renderPayments();
+  </script>
+</body>
+</html>
